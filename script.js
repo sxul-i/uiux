@@ -1,6 +1,16 @@
 document.addEventListener("DOMContentLoaded", () => {
-  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
-  const panels = Array.from(document.querySelectorAll(".tab-panel"));
+  document.querySelectorAll('[role="tablist"]').forEach(initTabs);
+  document.querySelectorAll(".accordion").forEach(initAccordion);
+  const modal = initModal(document.getElementById("modal"));
+
+  initConsultForm(modal);
+});
+
+/* =========================================================
+   공통 컴포넌트: 탭
+   ========================================================= */
+function initTabs(tablist) {
+  const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
 
   function activateTab(tab, moveFocus = false) {
     tabs.forEach((t) => {
@@ -8,9 +18,9 @@ document.addEventListener("DOMContentLoaded", () => {
       t.classList.toggle("is-active", selected);
       t.setAttribute("aria-selected", String(selected));
       t.tabIndex = selected ? 0 : -1;
-    });
-    panels.forEach((p) => {
-      p.hidden = p.id !== tab.getAttribute("aria-controls");
+
+      const panel = document.getElementById(t.getAttribute("aria-controls"));
+      if (panel) panel.hidden = !selected;
     });
     if (moveFocus) tab.focus();
   }
@@ -25,8 +35,130 @@ document.addEventListener("DOMContentLoaded", () => {
       activateTab(tabs[(i + dir + tabs.length) % tabs.length], true);
     });
   });
+}
 
-  /* ================== 고객센터 ================== */
+/* =========================================================
+   공통 컴포넌트: 아코디언
+   ========================================================= */
+
+function setAccordionItem(btn, open) {
+  const panel = document.getElementById(btn.getAttribute("aria-controls"));
+  btn.setAttribute("aria-expanded", String(open));
+  btn.closest(".accordion-item").classList.toggle("is-open", open);
+  btn.querySelector(".accordion-state").textContent = open ? "접기" : "펼치기";
+  panel.hidden = !open;
+}
+
+function initAccordion(root) {
+  const single = root.dataset.accordion === "single";
+  const buttons = Array.from(root.querySelectorAll(".accordion-btn"));
+
+  root.addEventListener("click", (e) => {
+    const btn = e.target.closest(".accordion-btn");
+    if (!btn) return;
+
+    const willOpen = btn.getAttribute("aria-expanded") !== "true";
+
+    if (single && willOpen) {
+      buttons.forEach((b) => {
+        if (b !== btn) setAccordionItem(b, false);
+      });
+    }
+    setAccordionItem(btn, willOpen);
+  });
+}
+
+/* =========================================================
+   공통 컴포넌트: 모달
+   ========================================================= */
+function initModal(el) {
+  if (!el) return null; // 모달이 없는 페이지
+
+  const titleEl = el.querySelector(".modal-title");
+  const descEl = el.querySelector(".modal-desc");
+  const confirmBtn = el.querySelector(".modal-confirm");
+  const cancelBtn = el.querySelector(".modal-cancel");
+
+  let confirmAction = null; // 확인 버튼을 눌렀을 때 실행할 함수
+  let returnFocus = null; // 닫은 뒤 포커스를 돌려줄 요소
+
+  function open({
+    title,
+    message,
+    confirmText = "확인",
+    cancelText = "",
+    danger = false,
+    onConfirm = null,
+    focusAfter = null,
+  }) {
+    titleEl.textContent = title;
+    descEl.textContent = message;
+    confirmBtn.textContent = confirmText;
+    confirmBtn.classList.toggle("btn-danger", danger);
+
+    cancelBtn.hidden = !cancelText;
+    cancelBtn.textContent = cancelText;
+
+    confirmAction = onConfirm;
+    returnFocus = focusAfter || document.activeElement;
+
+    el.hidden = false;
+    document.body.classList.add("is-modal-open");
+
+    (cancelText ? cancelBtn : confirmBtn).focus();
+  }
+
+  function close() {
+    el.hidden = true;
+    document.body.classList.remove("is-modal-open");
+    if (returnFocus && returnFocus.isConnected && !returnFocus.disabled) {
+      returnFocus.focus();
+    }
+  }
+
+  // 배경, ×, 닫기 버튼 클릭
+  el.addEventListener("click", (e) => {
+    if (e.target.closest("[data-modal-close]")) close();
+  });
+
+  confirmBtn.addEventListener("click", () => {
+    const action = confirmAction;
+    close();
+    if (action) action();
+  });
+
+  // Esc로 닫기, Tab 키는 모달 안에서만 순환
+  document.addEventListener("keydown", (e) => {
+    if (el.hidden) return;
+
+    if (e.key === "Escape") {
+      close();
+      return;
+    }
+    if (e.key !== "Tab") return;
+
+    const focusable = Array.from(el.querySelectorAll("button")).filter(
+      (b) => !b.hidden,
+    );
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
+
+  return { open, close };
+}
+
+/* =========================================================
+   고객센터: 상담 예약 폼
+   ========================================================= */
+function initConsultForm(modal) {
   const form = document.getElementById("consult-form");
   if (!form) return; // 상담 폼이 없는 페이지
 
@@ -51,7 +183,6 @@ document.addEventListener("DOMContentLoaded", () => {
   // 예약 내역 (새로고침하면 초기화)
   let list = [];
 
-  // 숫자만 남기고 010-1234-5678 형태로 변환
   function formatPhone(value) {
     const d = value.replace(/\D/g, "").slice(0, 11);
     if (d.length < 4) return d;
@@ -61,14 +192,13 @@ document.addEventListener("DOMContentLoaded", () => {
     return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
   }
 
-  // 안내 문구와 색을 함께 바꿈
   function setMsg(el, text, kind) {
     el.textContent = text;
     el.classList.toggle("is-valid", kind === "valid");
     el.classList.toggle("is-invalid", kind === "invalid");
   }
 
-  // 연락처 검사: 안내 문구, 테두리, 버튼 상태 변경
+  // 연락처 검사
   function checkTel() {
     const empty = tel.value === "";
     const valid = PHONE_RE.test(tel.value);
@@ -103,13 +233,11 @@ document.addEventListener("DOMContentLoaded", () => {
     listEmpty.hidden = list.length > 0; // 내역이 없으면 안내 표시
   }
 
-  // change 이벤트
   typeSelect.addEventListener("change", () => {
     typeHint.textContent = TYPE_INFO[typeSelect.value];
     setMsg(formStatus, "");
   });
 
-  // input 이벤트
   tel.addEventListener("input", () => {
     tel.value = formatPhone(tel.value);
     setMsg(formStatus, "");
@@ -124,7 +252,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const type = typeSelect.value;
     const label = typeSelect.options[typeSelect.selectedIndex].text;
 
-    // 같은 유형으로 예약중인 상담이 있으면 막음
     const dup = list.some((r) => r.type === type && !r.canceled);
     if (dup) {
       setMsg(
@@ -135,27 +262,52 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    list.unshift({ type, label, tel: tel.value, canceled: false });
+    const savedTel = tel.value;
+    list.unshift({ type, label, tel: savedTel, canceled: false });
     showList();
     setMsg(formStatus, `${label} 상담이 예약되었습니다.`, "valid");
 
     // 다음 예약을 위해 연락처 초기화
     tel.value = "";
     checkTel();
+
+    // 모달(알림형): 예약 내용 안내
+    if (modal) {
+      modal.open({
+        title: "상담 예약 완료",
+        message: `${label} 상담이 예약되었습니다.\n연락처: ${savedTel}\n운영시간: ${TYPE_INFO[type]}`,
+        confirmText: "확인",
+        focusAfter: tel,
+      });
+    }
   });
 
-  // 예약 취소 / 다시 예약
+  // 실제로 예약을 취소하는 함수
+  function cancelReservation(i) {
+    list[i].canceled = true;
+    showList();
+    setMsg(formStatus, `${list[i].label} 상담 예약이 취소되었습니다.`);
+    myList.querySelector(`[data-i="${i}"]`).focus();
+  }
+
+  // 예약 취소 다시 예약
   myList.addEventListener("click", (e) => {
     const btn = e.target.closest("button");
     if (!btn) return;
-    const r = list[btn.dataset.i];
+    const i = Number(btn.dataset.i);
+    const r = list[i];
 
     if (!r.canceled) {
-      r.canceled = true;
-      setMsg(formStatus, "");
-      showList();
+      if (!modal) return cancelReservation(i);
+      modal.open({
+        title: "예약을 취소할까요?",
+        message: `${r.label} 상담 (${r.tel}) 예약을 취소합니다.\n취소한 예약은 '다시 예약'으로 폼에 불러올 수 있습니다.`,
+        confirmText: "예약 취소",
+        cancelText: "닫기",
+        danger: true,
+        onConfirm: () => cancelReservation(i),
+      });
     } else {
-      // 취소한 예약의 정보를 폼에 다시 채움
       typeSelect.value = r.type;
       typeHint.textContent = TYPE_INFO[r.type];
       tel.value = r.tel;
@@ -172,4 +324,4 @@ document.addEventListener("DOMContentLoaded", () => {
   reservation.addEventListener("click", () => typeSelect.focus());
 
   showList();
-});
+}

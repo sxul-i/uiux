@@ -112,12 +112,11 @@
   .about-list li {
     gap: 10px;
   }
-  .steps-list {
-    margin: 0;
-    padding: 0;
+  .accordion-btn {
+    padding: 14px 6px;
   }
-  .steps-list li {
-    justify-content: space-between;
+  .accordion-date {
+    font-size: 14px;
   }
   .features-list {
     grid-auto-flow: row;
@@ -133,7 +132,7 @@
   .features-list li p {
     font-size: 15px;
   }
-  .subscribe-card {
+  .card {
     padding: 30px 24px;
     margin-top: 80px;
   }
@@ -238,23 +237,32 @@
   .features-list li h4 {
     font-size: 14px;
   }
-  .steps-list li {
-    flex-direction: column-reverse;
-    gap: 0;
-    align-items: flex-start;
-    padding: 6px 0;
+  /* 아코디언: 제목은 윗줄, 날짜·상태는 아랫줄 */
+  .accordion-btn {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding: 12px 4px;
   }
-  .steps-list li p {
-    margin: 0;
+  .accordion-title {
+    flex-basis: 100%;
   }
-  .steps-list li span {
+  .accordion-date {
     font-size: 13px;
   }
-  .subscribe-card {
+  .accordion-state {
+    margin-left: auto;
+  }
+  .accordion-panel {
+    padding: 0 4px 14px;
+  }
+  .card {
     padding: 16px 20px;
     margin-top: 50px;
   }
-  .subscribe-card p {
+  .card + .card {
+    margin-top: 24px;
+  }
+  .card p {
     margin-top: 5px;
     line-height: 20px;
   }
@@ -277,6 +285,16 @@
   }
   .list-item button,
   .list-empty button {
+    width: 100%;
+  }
+  /* 모달: 버튼을 세로로 쌓고 꽉 차게 */
+  .modal-dialog {
+    padding: 24px 18px 18px;
+  }
+  .modal-actions {
+    flex-direction: column-reverse;
+  }
+  .modal-actions button {
     width: 100%;
   }
 }
