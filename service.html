@@ -31,6 +31,19 @@
         <section id="subscribe" class="card">
           <h3>고객센터</h3>
           <p>연락처를 남겨주시면 상담원이 확인 후 전화드리겠습니다.</p>
+
+          <div id="draft-banner" class="draft-banner" hidden>
+            <p id="draft-text" class="draft-text" role="status"></p>
+            <button type="button" id="restart-btn" class="btn-secondary">
+              처음부터 다시
+            </button>
+          </div>
+
+          <ol class="form-steps" aria-label="상담 예약 진행 단계">
+            <li class="form-step" data-step="1">유형 선택</li>
+            <li class="form-step" data-step="2">연락처 입력</li>
+            <li class="form-step" data-step="3">예약하기</li>
+          </ol>
           <form id="consult-form" novalidate>
             <label for="type">상담 유형</label>
             <select id="type" name="type">

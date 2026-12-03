@@ -197,7 +197,7 @@ p {
   font-size: 18px;
 }
 
-/* 공통 카드: 고객센터, 자주 묻는 질문 */
+/* 카드 */
 .card {
   padding: 50px 30px;
   margin-top: 100px;
@@ -362,9 +362,7 @@ button:active {
   background-color: #999999;
 }
 
-/* =========================================================
-   공통 버튼 변형
-   ========================================================= */
+/* 버튼 */
 .btn-secondary {
   color: #555764;
   background-color: #fff;
@@ -380,10 +378,7 @@ button:active {
   background-color: #a51f1f;
 }
 
-/* =========================================================
-   공통 컴포넌트: 아코디언
-   - 열린 항목은 .is-open + '접기' 문구 + 화살표 방향으로 표시
-   ========================================================= */
+/* 아코디언 */
 .accordion {
   margin: 0;
   padding: 0;
@@ -438,7 +433,6 @@ button:active {
   border: 1px solid #00abb3;
   border-radius: 999px;
 }
-/* 화살표: 닫힘 ↓ / 열림 ↑ */
 .accordion-state::after {
   content: "";
   width: 6px;
@@ -472,9 +466,7 @@ button:active {
   margin: 0;
 }
 
-/* =========================================================
-   공통 컴포넌트: 모달
-   ========================================================= */
+/* 모달 */
 body.is-modal-open {
   overflow: hidden;
 }
@@ -546,4 +538,84 @@ body.is-modal-open {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* 임시 저장 안내 */
+.draft-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  background-color: #fff8e6;
+  border: 1px solid #f0c75e;
+  border-radius: 10px;
+}
+.draft-banner[hidden] {
+  display: none;
+}
+.draft-text {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  color: #6b4e00;
+}
+.draft-banner button {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* 진행 단계 */
+.form-steps {
+  display: flex;
+  gap: 8px;
+  margin: 20px 0 4px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.form-step {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 14px;
+  color: #999999;
+  background-color: #f3f3f3;
+  border-radius: 999px;
+  counter-increment: step;
+}
+.form-step::before {
+  content: counter(step);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background-color: #b8c2cf;
+  border-radius: 50%;
+}
+.form-step.is-done {
+  color: #00abb3;
+  background-color: #e9fafb;
+}
+.form-step.is-done::before {
+  content: "✓";
+  background-color: #00abb3;
+}
+.form-step.is-current {
+  color: #fff;
+  font-weight: 700;
+  background-color: #00abb3;
+}
+.form-step.is-current::before {
+  color: #00abb3;
+  background-color: #fff;
 }

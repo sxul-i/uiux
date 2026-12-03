@@ -237,7 +237,6 @@
   .features-list li h4 {
     font-size: 14px;
   }
-  /* 아코디언: 제목은 윗줄, 날짜·상태는 아랫줄 */
   .accordion-btn {
     flex-wrap: wrap;
     gap: 6px 8px;
@@ -287,7 +286,25 @@
   .list-empty button {
     width: 100%;
   }
-  /* 모달: 버튼을 세로로 쌓고 꽉 차게 */
+  .draft-banner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .draft-text {
+    font-size: 13px;
+  }
+  .form-steps {
+    gap: 4px;
+  }
+  .form-step {
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 2px;
+    font-size: 12px;
+    border-radius: 12px;
+    text-align: center;
+  }
   .modal-dialog {
     padding: 24px 18px 18px;
   }

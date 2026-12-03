@@ -2,175 +2,140 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll('[role="tablist"]').forEach(initTabs);
   document.querySelectorAll(".accordion").forEach(initAccordion);
   const modal = initModal(document.getElementById("modal"));
-
   initConsultForm(modal);
 });
 
-/* =========================================================
-   공통 컴포넌트: 탭
-   ========================================================= */
+// 저장소
+function load(storage, key) {
+  try {
+    return JSON.parse(storage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+
+function save(storage, key, value) {
+  storage.setItem(key, JSON.stringify(value));
+}
+
+// 탭
 function initTabs(tablist) {
-  const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+  const tabs = [...tablist.querySelectorAll('[role="tab"]')];
+  const key = "tab-" + tablist.getAttribute("aria-label");
 
-  function activateTab(tab, moveFocus = false) {
+  function activate(tab, focus = false) {
     tabs.forEach((t) => {
-      const selected = t === tab;
-      t.classList.toggle("is-active", selected);
-      t.setAttribute("aria-selected", String(selected));
-      t.tabIndex = selected ? 0 : -1;
-
-      const panel = document.getElementById(t.getAttribute("aria-controls"));
-      if (panel) panel.hidden = !selected;
+      const on = t === tab;
+      t.classList.toggle("is-active", on);
+      t.setAttribute("aria-selected", on);
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
     });
-    if (moveFocus) tab.focus();
+    save(sessionStorage, key, tab.id);
+    if (focus) tab.focus();
   }
 
   tabs.forEach((tab, i) => {
-    tab.addEventListener("click", () => activateTab(tab));
-
-    // 키보드: 좌/우 화살표로 탭 이동
+    tab.addEventListener("click", () => activate(tab));
     tab.addEventListener("keydown", (e) => {
       if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-      const dir = e.key === "ArrowRight" ? 1 : -1;
-      activateTab(tabs[(i + dir + tabs.length) % tabs.length], true);
+      const next = e.key === "ArrowRight" ? i + 1 : i - 1;
+      activate(tabs[(next + tabs.length) % tabs.length], true);
     });
   });
+
+  // 새로고침 전에 보던 탭
+  const saved = tabs.find((t) => t.id === load(sessionStorage, key));
+  if (saved) activate(saved);
 }
 
-/* =========================================================
-   공통 컴포넌트: 아코디언
-   ========================================================= */
-
-function setAccordionItem(btn, open) {
-  const panel = document.getElementById(btn.getAttribute("aria-controls"));
-  btn.setAttribute("aria-expanded", String(open));
+// 아코디언
+function toggleItem(btn, open) {
+  btn.setAttribute("aria-expanded", open);
   btn.closest(".accordion-item").classList.toggle("is-open", open);
   btn.querySelector(".accordion-state").textContent = open ? "접기" : "펼치기";
-  panel.hidden = !open;
+  document.getElementById(btn.getAttribute("aria-controls")).hidden = !open;
 }
 
-function initAccordion(root) {
-  const single = root.dataset.accordion === "single";
-  const buttons = Array.from(root.querySelectorAll(".accordion-btn"));
+function initAccordion(list) {
+  const single = list.dataset.accordion === "single";
+  const buttons = list.querySelectorAll(".accordion-btn");
 
-  root.addEventListener("click", (e) => {
+  list.addEventListener("click", (e) => {
     const btn = e.target.closest(".accordion-btn");
     if (!btn) return;
+    const open = btn.getAttribute("aria-expanded") !== "true";
 
-    const willOpen = btn.getAttribute("aria-expanded") !== "true";
-
-    if (single && willOpen) {
-      buttons.forEach((b) => {
-        if (b !== btn) setAccordionItem(b, false);
-      });
-    }
-    setAccordionItem(btn, willOpen);
+    // single이면 나머지는 닫기
+    if (single && open) buttons.forEach((b) => b !== btn && toggleItem(b, false));
+    toggleItem(btn, open);
   });
 }
 
-/* =========================================================
-   공통 컴포넌트: 모달
-   ========================================================= */
+// 모달
 function initModal(el) {
-  if (!el) return null; // 모달이 없는 페이지
+  if (!el) return null;
 
-  const titleEl = el.querySelector(".modal-title");
-  const descEl = el.querySelector(".modal-desc");
-  const confirmBtn = el.querySelector(".modal-confirm");
+  const title = el.querySelector(".modal-title");
+  const desc = el.querySelector(".modal-desc");
+  const okBtn = el.querySelector(".modal-confirm");
   const cancelBtn = el.querySelector(".modal-cancel");
+  let onOk = null;
+  let lastFocus = null;
 
-  let confirmAction = null; // 확인 버튼을 눌렀을 때 실행할 함수
-  let returnFocus = null; // 닫은 뒤 포커스를 돌려줄 요소
-
-  function open({
-    title,
-    message,
-    confirmText = "확인",
-    cancelText = "",
-    danger = false,
-    onConfirm = null,
-    focusAfter = null,
-  }) {
-    titleEl.textContent = title;
-    descEl.textContent = message;
-    confirmBtn.textContent = confirmText;
-    confirmBtn.classList.toggle("btn-danger", danger);
-
-    cancelBtn.hidden = !cancelText;
-    cancelBtn.textContent = cancelText;
-
-    confirmAction = onConfirm;
-    returnFocus = focusAfter || document.activeElement;
+  function open(opt) {
+    title.textContent = opt.title;
+    desc.textContent = opt.message;
+    okBtn.textContent = opt.okText || "확인";
+    okBtn.classList.toggle("btn-danger", !!opt.danger);
+    cancelBtn.hidden = !opt.cancelText;
+    cancelBtn.textContent = opt.cancelText || "";
+    onOk = opt.onOk;
+    lastFocus = opt.returnTo || document.activeElement;
 
     el.hidden = false;
     document.body.classList.add("is-modal-open");
-
-    (cancelText ? cancelBtn : confirmBtn).focus();
+    (opt.cancelText ? cancelBtn : okBtn).focus();
   }
 
   function close() {
     el.hidden = true;
     document.body.classList.remove("is-modal-open");
-    if (returnFocus && returnFocus.isConnected && !returnFocus.disabled) {
-      returnFocus.focus();
-    }
+    if (lastFocus && !lastFocus.disabled) lastFocus.focus();
   }
 
-  // 배경, ×, 닫기 버튼 클릭
   el.addEventListener("click", (e) => {
     if (e.target.closest("[data-modal-close]")) close();
   });
 
-  confirmBtn.addEventListener("click", () => {
-    const action = confirmAction;
+  okBtn.addEventListener("click", () => {
     close();
-    if (action) action();
+    if (onOk) onOk();
   });
 
-  // Esc로 닫기, Tab 키는 모달 안에서만 순환
   document.addEventListener("keydown", (e) => {
-    if (el.hidden) return;
-
-    if (e.key === "Escape") {
-      close();
-      return;
-    }
-    if (e.key !== "Tab") return;
-
-    const focusable = Array.from(el.querySelectorAll("button")).filter(
-      (b) => !b.hidden,
-    );
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
+    if (!el.hidden && e.key === "Escape") close();
   });
 
-  return { open, close };
+  return { open };
 }
 
-/* =========================================================
-   고객센터: 상담 예약 폼
-   ========================================================= */
+// 고객센터 상담 예약
 function initConsultForm(modal) {
   const form = document.getElementById("consult-form");
-  if (!form) return; // 상담 폼이 없는 페이지
+  if (!form) return;
 
   const typeSelect = document.getElementById("type");
   const typeHint = document.getElementById("type-hint");
   const tel = document.getElementById("tel");
   const telMsg = document.getElementById("tel-msg");
   const submitBtn = document.getElementById("submit-btn");
-  const formStatus = document.getElementById("form-status");
+  const status = document.getElementById("form-status");
   const myList = document.getElementById("my-list");
   const listEmpty = document.getElementById("list-empty");
-  const reservation = document.getElementById("reservation");
+  const banner = document.getElementById("draft-banner");
+  const bannerText = document.getElementById("draft-text");
+  const steps = document.querySelectorAll(".form-step");
 
   const TYPE_INFO = {
     학적: "학적 상담 · 평일 09:00~18:00",
@@ -180,15 +145,18 @@ function initConsultForm(modal) {
   };
   const PHONE_RE = /^01[016789]-\d{3,4}-\d{4}$/;
 
-  // 예약 내역 (새로고침하면 초기화)
-  let list = [];
+  // 작성 중인 값은 sessionStorage, 예약 내역은 localStorage
+  const DRAFT = "consult-draft";
+  const LIST = "consult-list";
+
+  let list = load(localStorage, LIST) || [];
+  let typeChanged = false;
 
   function formatPhone(value) {
     const d = value.replace(/\D/g, "").slice(0, 11);
     if (d.length < 4) return d;
     if (d.length < 8) return `${d.slice(0, 3)}-${d.slice(3)}`;
-    if (d.length <= 10)
-      return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+    if (d.length < 11) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
     return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
   }
 
@@ -198,7 +166,6 @@ function initConsultForm(modal) {
     el.classList.toggle("is-invalid", kind === "invalid");
   }
 
-  // 연락처 검사
   function checkTel() {
     const empty = tel.value === "";
     const valid = PHONE_RE.test(tel.value);
@@ -209,15 +176,80 @@ function initConsultForm(modal) {
 
     if (empty) setMsg(telMsg, "연락처를 입력해 주세요.");
     else if (valid) setMsg(telMsg, "올바른 연락처입니다.", "valid");
-    else
-      setMsg(
-        telMsg,
-        "휴대폰 번호 형식(010-1234-5678)에 맞게 입력해 주세요.",
-        "invalid",
-      );
+    else setMsg(telMsg, "휴대폰 번호 형식(010-1234-5678)에 맞게 입력해 주세요.", "invalid");
   }
 
-  // 예약 내역 목록 그리기
+  function setType(type) {
+    typeSelect.value = type;
+    typeHint.textContent = TYPE_INFO[type];
+  }
+
+  // 1 유형 선택 → 2 연락처 입력 → 3 예약하기
+  function updateStep() {
+    let step = 1;
+    if (PHONE_RE.test(tel.value)) step = 3;
+    else if (tel.value || typeChanged) step = 2;
+
+    steps.forEach((li) => {
+      const n = Number(li.dataset.step);
+      li.classList.toggle("is-done", n < step);
+      li.classList.toggle("is-current", n === step);
+      if (n === step) li.setAttribute("aria-current", "step");
+      else li.removeAttribute("aria-current");
+    });
+    return step;
+  }
+
+  function showBanner(text) {
+    banner.hidden = !text;
+    bannerText.textContent = text || "";
+  }
+
+  // 임시 저장
+  function saveDraft() {
+    const step = updateStep();
+    if (!typeChanged && !tel.value) return clearDraft();
+
+    save(sessionStorage, DRAFT, {
+      type: typeSelect.value,
+      tel: tel.value,
+      typeChanged,
+      step,
+      msg: status.textContent,
+      msgClass: status.className,
+    });
+    showBanner("작성 중인 내용이 임시 저장되고 있습니다.");
+  }
+
+  function clearDraft() {
+    sessionStorage.removeItem(DRAFT);
+    showBanner("");
+  }
+
+  function restoreDraft() {
+    const draft = load(sessionStorage, DRAFT);
+    if (!draft || !TYPE_INFO[draft.type]) return;
+
+    setType(draft.type);
+    tel.value = draft.tel;
+    typeChanged = draft.typeChanged;
+    checkTel();
+    status.textContent = draft.msg;
+    status.className = draft.msgClass;
+    showBanner("새로고침 전에 작성하던 내용을 복구했습니다.");
+  }
+
+  function restart() {
+    setType("학적");
+    tel.value = "";
+    typeChanged = false;
+    checkTel();
+    clearDraft();
+    updateStep();
+    setMsg(status, "처음부터 다시 작성합니다. 상담 유형을 선택해 주세요.");
+    typeSelect.focus();
+  }
+
   function showList() {
     myList.innerHTML = "";
     list.forEach((r, i) => {
@@ -230,67 +262,65 @@ function initConsultForm(modal) {
         <button type="button" data-i="${i}">${r.canceled ? "다시 예약" : "예약 취소"}</button>`;
       myList.appendChild(li);
     });
-    listEmpty.hidden = list.length > 0; // 내역이 없으면 안내 표시
+    listEmpty.hidden = list.length > 0;
+    save(localStorage, LIST, list);
   }
 
   typeSelect.addEventListener("change", () => {
-    typeHint.textContent = TYPE_INFO[typeSelect.value];
-    setMsg(formStatus, "");
+    typeChanged = true;
+    setType(typeSelect.value);
+    setMsg(status, "");
+    saveDraft();
   });
 
   tel.addEventListener("input", () => {
     tel.value = formatPhone(tel.value);
-    setMsg(formStatus, "");
+    setMsg(status, "");
     checkTel();
+    saveDraft();
   });
 
-  // 예약 버튼
+  document.getElementById("restart-btn").addEventListener("click", restart);
+
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     if (!PHONE_RE.test(tel.value)) return;
 
     const type = typeSelect.value;
-    const label = typeSelect.options[typeSelect.selectedIndex].text;
+    const label = typeSelect.selectedOptions[0].text;
 
-    const dup = list.some((r) => r.type === type && !r.canceled);
-    if (dup) {
-      setMsg(
-        formStatus,
-        `이미 예약중인 ${label} 상담이 있습니다. 다른 유형을 선택하거나 아래에서 기존 예약을 취소해 주세요.`,
-        "invalid",
-      );
+    if (list.some((r) => r.type === type && !r.canceled)) {
+      setMsg(status, `이미 예약중인 ${label} 상담이 있습니다. 다른 유형을 선택하거나 아래에서 기존 예약을 취소해 주세요.`, "invalid");
+      saveDraft();
       return;
     }
 
     const savedTel = tel.value;
     list.unshift({ type, label, tel: savedTel, canceled: false });
     showList();
-    setMsg(formStatus, `${label} 상담이 예약되었습니다.`, "valid");
 
-    // 다음 예약을 위해 연락처 초기화
+    // 예약이 끝났으니 임시값 삭제
     tel.value = "";
+    typeChanged = false;
     checkTel();
+    clearDraft();
+    updateStep();
+    setMsg(status, `${label} 상담이 예약되었습니다.`, "valid");
 
-    // 모달(알림형): 예약 내용 안내
-    if (modal) {
-      modal.open({
-        title: "상담 예약 완료",
-        message: `${label} 상담이 예약되었습니다.\n연락처: ${savedTel}\n운영시간: ${TYPE_INFO[type]}`,
-        confirmText: "확인",
-        focusAfter: tel,
-      });
-    }
+    modal?.open({
+      title: "상담 예약 완료",
+      message: `${label} 상담이 예약되었습니다.\n연락처: ${savedTel}\n운영시간: ${TYPE_INFO[type]}`,
+      returnTo: tel,
+    });
   });
 
-  // 실제로 예약을 취소하는 함수
-  function cancelReservation(i) {
+  function cancel(i) {
     list[i].canceled = true;
     showList();
-    setMsg(formStatus, `${list[i].label} 상담 예약이 취소되었습니다.`);
+    setMsg(status, `${list[i].label} 상담 예약이 취소되었습니다.`);
     myList.querySelector(`[data-i="${i}"]`).focus();
   }
 
-  // 예약 취소 다시 예약
   myList.addEventListener("click", (e) => {
     const btn = e.target.closest("button");
     if (!btn) return;
@@ -298,30 +328,31 @@ function initConsultForm(modal) {
     const r = list[i];
 
     if (!r.canceled) {
-      if (!modal) return cancelReservation(i);
+      if (!modal) return cancel(i);
       modal.open({
         title: "예약을 취소할까요?",
-        message: `${r.label} 상담 (${r.tel}) 예약을 취소합니다.\n취소한 예약은 '다시 예약'으로 폼에 불러올 수 있습니다.`,
-        confirmText: "예약 취소",
+        message: `${r.label} 상담 (${r.tel}) 예약을 취소합니다.\n취소한 예약은 '다시 예약'으로 불러올 수 있습니다.`,
+        okText: "예약 취소",
         cancelText: "닫기",
         danger: true,
-        onConfirm: () => cancelReservation(i),
+        onOk: () => cancel(i),
       });
-    } else {
-      typeSelect.value = r.type;
-      typeHint.textContent = TYPE_INFO[r.type];
-      tel.value = r.tel;
-      checkTel();
-      setMsg(
-        formStatus,
-        "예약 정보를 불러왔습니다. '상담 예약'을 눌러 주세요.",
-      );
-      tel.focus();
+      return;
     }
+
+    // 다시 예약: 취소한 내용을 폼에 채움
+    setType(r.type);
+    tel.value = r.tel;
+    typeChanged = true;
+    checkTel();
+    setMsg(status, "예약 정보를 불러왔습니다. '상담 예약'을 눌러 주세요.");
+    saveDraft();
+    tel.focus();
   });
 
-  // 내역이 없을 때 다음 행동: 폼으로 이동
-  reservation.addEventListener("click", () => typeSelect.focus());
+  document.getElementById("reservation").addEventListener("click", () => typeSelect.focus());
 
   showList();
+  restoreDraft();
+  updateStep();
 }
