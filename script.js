@@ -18,6 +18,13 @@ function save(storage, key, value) {
   storage.setItem(key, JSON.stringify(value));
 }
 
+function make(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  el.textContent = text;
+  return el;
+}
+
 // 탭
 function initTabs(tablist) {
   const tabs = [...tablist.querySelectorAll('[role="tab"]')];
@@ -80,6 +87,8 @@ function initModal(el) {
   const desc = el.querySelector(".modal-desc");
   const okBtn = el.querySelector(".modal-confirm");
   const cancelBtn = el.querySelector(".modal-cancel");
+  const dialog = el.querySelector(".modal-dialog");
+  const page = document.querySelector(".wrap");
   let onOk = null;
   let lastFocus = null;
 
@@ -95,12 +104,15 @@ function initModal(el) {
 
     el.hidden = false;
     document.body.classList.add("is-modal-open");
+    // 모달이 열린 동안 뒤쪽 화면은 클릭·포커스·스크린리더에서 제외
+    if (page) page.inert = true;
     (opt.cancelText ? cancelBtn : okBtn).focus();
   }
 
   function close() {
     el.hidden = true;
     document.body.classList.remove("is-modal-open");
+    if (page) page.inert = false;
     if (lastFocus && !lastFocus.disabled) lastFocus.focus();
   }
 
@@ -114,7 +126,21 @@ function initModal(el) {
   });
 
   document.addEventListener("keydown", (e) => {
-    if (!el.hidden && e.key === "Escape") close();
+    if (el.hidden) return;
+    if (e.key === "Escape") return close();
+    if (e.key !== "Tab") return;
+
+    // Tab 키 포커스가 모달 밖으로 나가지 않도록 처음↔끝을 순환
+    const items = [...dialog.querySelectorAll("button")].filter((b) => !b.hidden);
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
   });
 
   return { open };
@@ -255,11 +281,17 @@ function initConsultForm(modal) {
     list.forEach((r, i) => {
       const li = document.createElement("li");
       li.className = r.canceled ? "list-item is-canceled" : "list-item";
-      li.innerHTML = `
-        <span class="badge">${r.canceled ? "취소됨" : "예약중"}</span>
-        <strong>${r.label} 상담</strong>
-        <span class="tel">${r.tel}</span>
-        <button type="button" data-i="${i}">${r.canceled ? "다시 예약" : "예약 취소"}</button>`;
+      // 저장된 값을 innerHTML로 넣지 않고 textContent로 넣어 HTML 삽입을 막음
+      li.append(
+        make("span", "badge", r.canceled ? "취소됨" : "예약중"),
+        make("strong", "", `${r.label} 상담`),
+        make("span", "tel", r.tel),
+      );
+      const btn = make("button", "", r.canceled ? "다시 예약" : "예약 취소");
+      btn.type = "button";
+      btn.dataset.i = i;
+      btn.setAttribute("aria-label", `${r.label} 상담 ${btn.textContent}`);
+      li.append(btn);
       myList.appendChild(li);
     });
     listEmpty.hidden = list.length > 0;
@@ -333,7 +365,7 @@ function initConsultForm(modal) {
         title: "예약을 취소할까요?",
         message: `${r.label} 상담 (${r.tel}) 예약을 취소합니다.\n취소한 예약은 '다시 예약'으로 불러올 수 있습니다.`,
         okText: "예약 취소",
-        cancelText: "닫기",
+        cancelText: "예약 유지",
         danger: true,
         onOk: () => cancel(i),
       });
